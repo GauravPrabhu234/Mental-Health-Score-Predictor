@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const API_BASE = "http://127.0.0.1:8000/";
+  const API_BASE = "http://127.0.0.1:8000";
 
   const form = document.getElementById("predict-form");
   const submitBtn = document.getElementById("submit-btn");
@@ -21,6 +21,21 @@
   const errorCopyEl = document.getElementById("error-copy");
 
   const GAUGE_ARC_LENGTH = 314; // approx pi * r(100)
+
+  const FIELD_TO_ELEMENT_ID = {
+    age: "age",
+    Gender: "gender",
+    Country: "country",
+    Academic_Level: "academic_level",
+    Most_Used_Platform: "most_used_platform",
+    Purpose_Of_Use: "purpose_of_use",
+    Avg_Daily_Usage_Hours: "avg_daily_usage_hours",
+    Daily_Unlocks: "daily_unlocks",
+    Study_Hours: "study_hours",
+    Physical_Activity_Hours: "physical_activity_hours",
+    Sleep_Hours_Per_Night: "sleep_hours_per_night",
+    Stress_Level: "stress_level",
+  };
 
   // ---------------------------------------------------------
   // Draw tick marks on both gauges (0..10, every 2 units)
@@ -89,22 +104,22 @@
   }
 
   // ---------------------------------------------------------
-  // Client-side validation mirroring the StudentData model
+  // Client-side validation mirroring the Student_Data model
   // ---------------------------------------------------------
   function validate(payload) {
     const errors = [];
 
     const numericChecks = [
-      ["age", 10, 100],
-      ["avg_daily_usage_hours", 0, 24],
-      ["daily_unlocks", 0, Infinity],
-      ["study_hours", 0, 24],
-      ["physical_activity_hours", 0, 24],
-      ["sleep_hours_per_night", 0, 24],
+      ["age", "age", 0, 99],
+      ["Avg_Daily_Usage_Hours", "avg_daily_usage_hours", 0, 24],
+      ["Daily_Unlocks", "daily_unlocks", 0, Infinity],
+      ["Study_Hours", "study_hours", 0, 24],
+      ["Physical_Activity_Hours", "physical_activity_hours", 0, 24],
+      ["Sleep_Hours_Per_Night", "sleep_hours_per_night", 0, 24],
     ];
 
-    numericChecks.forEach(([key, min, max]) => {
-      const input = document.getElementById(key);
+    numericChecks.forEach(([key, domId, min, max]) => {
+      const input = document.getElementById(domId);
       const val = payload[key];
       if (val === "" || val === null || Number.isNaN(val)) {
         errors.push([input, "This field is required."]);
@@ -113,14 +128,20 @@
       }
     });
 
-    ["gender", "country", "academic_level", "most_used_platform", "purpose_of_use"].forEach((key) => {
-      const input = document.getElementById(key);
+    [
+      ["Gender", "gender"],
+      ["Country", "country"],
+      ["Academic_Level", "academic_level"],
+      ["Most_Used_Platform", "most_used_platform"],
+      ["Purpose_Of_Use", "purpose_of_use"],
+    ].forEach(([key, domId]) => {
+      const input = document.getElementById(domId);
       if (!payload[key] || String(payload[key]).trim() === "") {
         errors.push([input, "This field is required."]);
       }
     });
 
-    if (!payload.stress_level) {
+    if (!payload.Stress_Level) {
       errors.push([stressHiddenInput, "Pick a stress level."]);
     }
 
@@ -128,23 +149,23 @@
   }
 
   // ---------------------------------------------------------
-  // Gather form data into the exact StudentData shape
+  // Gather form data into the exact Student_Data shape
   // ---------------------------------------------------------
   function collectPayload() {
     const fd = new FormData(form);
     return {
       age: fd.get("age") === "" ? NaN : parseInt(fd.get("age"), 10),
-      gender: fd.get("gender") || "",
-      country: (fd.get("country") || "").trim(),
-      academic_level: fd.get("academic_level") || "",
-      most_used_platform: fd.get("most_used_platform") || "",
-      purpose_of_use: fd.get("purpose_of_use") || "",
-      avg_daily_usage_hours: fd.get("avg_daily_usage_hours") === "" ? NaN : parseFloat(fd.get("avg_daily_usage_hours")),
-      daily_unlocks: fd.get("daily_unlocks") === "" ? NaN : parseInt(fd.get("daily_unlocks"), 10),
-      study_hours: fd.get("study_hours") === "" ? NaN : parseFloat(fd.get("study_hours")),
-      physical_activity_hours: fd.get("physical_activity_hours") === "" ? NaN : parseFloat(fd.get("physical_activity_hours")),
-      sleep_hours_per_night: fd.get("sleep_hours_per_night") === "" ? NaN : parseFloat(fd.get("sleep_hours_per_night")),
-      stress_level: fd.get("stress_level") || "",
+      Gender: fd.get("gender") || "",
+      Country: (fd.get("country") || "").trim(),
+      Academic_Level: fd.get("academic_level") || "",
+      Most_Used_Platform: fd.get("most_used_platform") || "",
+      Purpose_Of_Use: fd.get("purpose_of_use") || "",
+      Avg_Daily_Usage_Hours: fd.get("avg_daily_usage_hours") === "" ? NaN : parseFloat(fd.get("avg_daily_usage_hours")),
+      Daily_Unlocks: fd.get("daily_unlocks") === "" ? NaN : parseInt(fd.get("daily_unlocks"), 10),
+      Study_Hours: fd.get("study_hours") === "" ? NaN : parseFloat(fd.get("study_hours")),
+      Physical_Activity_Hours: fd.get("physical_activity_hours") === "" ? NaN : parseFloat(fd.get("physical_activity_hours")),
+      Sleep_Hours_Per_Night: fd.get("sleep_hours_per_night") === "" ? NaN : parseFloat(fd.get("sleep_hours_per_night")),
+      Stress_Level: fd.get("stress_level") || "",
     };
   }
 
@@ -215,8 +236,9 @@
     let matched = false;
     detail.forEach((err) => {
       const field = Array.isArray(err.loc) ? err.loc[err.loc.length - 1] : null;
-      const input = field ? document.getElementById(field) : null;
-      const target = field === "stress_level" ? stressHiddenInput : input;
+      const domId = field ? FIELD_TO_ELEMENT_ID[field] || String(field).toLowerCase() : null;
+      const input = domId ? document.getElementById(domId) : null;
+      const target = domId === "stress_level" ? stressHiddenInput : input;
       if (target) {
         setFieldError(target, err.msg || "Invalid value.");
         matched = true;
@@ -281,7 +303,7 @@
     } catch (err) {
       renderError(
         "Can't reach the server",
-        `Couldn't connect to ${API_BASE}. Make sure the backend is running (uvicorn main:app --port 2200 --reload) and reachable from this page.`
+        `Couldn't connect to ${API_BASE}. Make sure the backend is running (uvicorn main:app --reload) and reachable from this page.`
       );
     } finally {
       setSubmitting(false);
